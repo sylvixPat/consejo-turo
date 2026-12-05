@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Consejo Turó · Acceso</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@700;800&family=Red+Hat+Text:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE trabajo, sobrio. IDEA la puerta de la carpeta del Consejo. PICTURE la tarjeta de acceso sobre azul oxford.
+   COLOUR azul oxford, blanco, magenta para acciones. TYPE Red Hat Display + Red Hat Text. LAYOUT tarjeta centrada; el tablero ocupa toda la pantalla al entrar. */
+:root{--ox:#0b1f4b;--mag:#c80f52;--ink:#0b1530;--mut:#4a5677;--line:#d9deea}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{font:16px/1.5 "Red Hat Text",system-ui,sans-serif;background:var(--ox);color:var(--ink)}
+h1,h2{font-family:"Red Hat Display",system-ui,sans-serif;letter-spacing:-.02em;line-height:1.1;margin:0}
+#gate{min-height:100%;display:grid;place-items:center;padding:24px 16px}
+.card{width:min(100%,420px);background:#fff;border-radius:14px;padding:28px 26px;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+.card h1{font-size:28px}
+.card p{color:var(--mut);margin:8px 0 18px;font-size:15px}
+label{display:block;font-weight:700;font-size:14px;margin:14px 0 6px}
+input{width:100%;font:16px "Red Hat Text";padding:11px 12px;border:1px solid var(--line);border-radius:8px;color:var(--ink);background:#fff}
+input:focus{outline:2px solid var(--mag);outline-offset:1px}
+button{font:700 16px "Red Hat Text";min-height:46px;border:0;border-radius:8px;cursor:pointer}
+.pri{width:100%;margin-top:18px;background:var(--ox);color:#fff}
+.pri:hover{background:#13306e}
+.lnk{background:none;color:var(--mag);padding:0;min-height:0;font-weight:500;font-size:15px;text-decoration:underline}
+.msg{margin-top:14px;font-size:14px;border-radius:8px;padding:10px 12px;display:none}
+.msg.err{display:block;background:#fde6ee;color:#8a0a38}
+.msg.ok{display:block;background:#e6f6ee;color:#065c38}
+.small{font-size:13px;color:var(--mut);margin-top:16px}
+.hide{display:none!important}
+#app{position:fixed;inset:0;width:100%;height:100%;border:0;background:#fff}
+#bar{position:fixed;right:12px;bottom:12px;z-index:10;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+#bar button{min-height:36px;padding:0 12px;font-size:13px;background:var(--ox);color:#fff;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+#bar .who{background:#fff;color:var(--ink);cursor:default}
+#admin{position:fixed;inset:0;z-index:20;background:rgba(7,15,38,.6);display:grid;place-items:center;padding:16px}
+#admin .panel{background:#fff;border-radius:14px;width:min(100%,900px);max-height:90vh;overflow:auto;padding:22px}
+#admin h2{font-size:24px;margin-bottom:6px}
+#admin h3{font-family:"Red Hat Display";font-size:18px;margin:20px 0 8px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{text-align:left;border-bottom:2px solid var(--ink);padding:6px 8px}
+td{border-bottom:1px solid var(--line);padding:6px 8px;vertical-align:top}
+.scroll{overflow-x:auto}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:1px 8px;border-radius:99px;border:1px solid currentColor}
+.ok2{color:#0a7a4b}.pend{color:#a86200}
+td button{min-height:32px;padding:0 10px;font-size:13px;background:var(--ox);color:#fff}
+.sec{background:#eef1f8;color:var(--ink)}
+</style>
+</head>
+<body>
+
+<div id="gate">
+ <div class="card">
+  <h1 id="title">Consejo Turó Nueva Colina</h1>
+  <p id="sub">Tablero de seguimiento del Consejo de Administración. Acceso solo para consejeros.</p>
+
+  <form id="fLogin" autocomplete="on">
+   <label for="lu">Usuario</label>
+   <input id="lu" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="nombre.apellido" required>
+   <label for="lp">Clave</label>
+   <input id="lp" name="password" type="password" autocomplete="current-password" required>
+   <button class="pri" type="submit">Entrar</button>
+   <p class="small">¿Primera vez? <button type="button" class="lnk" id="toNew">Crea tu clave</button></p>
+  </form>
+
+  <form id="fNew" class="hide" autocomplete="on">
+   <label for="nu">Usuario (el que te enviamos)</label>
+   <input id="nu" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="nombre.apellido" required>
+   <label for="np">Crea una clave (mínimo 8 caracteres)</label>
+   <input id="np" name="new-password" type="password" autocomplete="new-password" minlength="8" required>
+   <label for="np2">Repite la clave</label>
+   <input id="np2" type="password" autocomplete="new-password" minlength="8" required>
+   <button class="pri" type="submit">Crear clave y entrar</button>
+   <p class="small"><button type="button" class="lnk" id="toLogin">Ya tengo clave</button></p>
+  </form>
+
+  <div class="msg" id="msg"></div>
+  <p class="small">Tu navegador puede guardar la clave. La sesión queda abierta en este dispositivo hasta que salgas. Cada ingreso queda registrado.</p>
+ </div>
+</div>
+
+<iframe id="app" class="hide" title="Tablero del Consejo"></iframe>
+<div id="bar" class="hide"><button class="who" id="who"></button><button id="btnAdmin" class="hide">Administración</button><button id="btnOut">Salir</button></div>
+
+<div id="admin" class="hide"><div class="panel">
+ <div style="display:flex;justify-content:space-between;gap:10px;align-items:start"><div><h2>Administración del acceso</h2><p class="small" style="margin:0">Solo la ve la administradora del tablero.</p></div><button class="sec" id="closeAdmin" style="padding:0 14px">Cerrar</button></div>
+ <h3>Consejeros</h3>
+ <div class="scroll"><table><thead><tr><th>Usuario</th><th>Estado</th><th>Creó su clave</th><th>Último ingreso</th><th></th></tr></thead><tbody id="tUsers"></tbody></table></div>
+ <h3>Últimos ingresos y secciones vistas</h3>
+ <div class="scroll"><table><thead><tr><th>Fecha</th><th>Usuario</th><th>Qué</th><th>Dispositivo</th></tr></thead><tbody id="tLog"></tbody></table></div>
+ <h3>Contenido del tablero</h3>
+ <p class="small" style="margin-top:0">Sube aquí el archivo <b>contenido.html</b> que te envía Claude cuando hay una versión nueva. Queda guardado en la base protegida, no en GitHub.</p>
+ <input type="file" id="fileC" accept=".html,text/html">
+ <p class="small" id="cInfo"></p>
+</div></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+{
+/* ===== 1. Configuración de Firebase (pegar aquí la del proyecto) ===== */
+const FIREBASE_CONFIG = null;
+
+/* ===== 2. Consejeros habilitados (usuario = nombre.apellido) ===== */
+const DOM='consejo-turo.local';
+const ADMIN='sylvia.hernandez';
+const USUARIOS={
+ 'camilo.rodriguez':'Camilo Rodríguez','carolina.otero':'Carolina Otero','jackelin.cardenas':'Jackelin Cárdenas','laura.rojas':'Laura Rojas',
+ 'natalia.ruiz':'Natalia Ruiz Manrique','carlos.bustamante':'Carlos Arturo Bustamante','natali.rodriguez':'Natali Rodríguez','angelica.camacho':'Angélica Camacho',
+ 'stefany.florez':'Stefany Flórez','esperanza.laguna':'Esperanza Laguna','cecilia.lopez':'Cecilia López','alberto.diaz':'Alberto Díaz',
+ 'johan.larrota':'Johan Larrota','sylvia.hernandez':'Sylvia Hernández'};
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=s=>String(s).trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/@.*$/,'').replace(/\s+/g,'.');
+const show=(t,c)=>{const m=$('msg');m.textContent=t;m.className='msg '+c};
+const dev=()=>{const u=navigator.userAgent;return (/iPhone|iPad/.test(u)?'iPhone/iPad':/Android/.test(u)?'Android':/Mac/.test(u)?'Mac':/Windows/.test(u)?'Windows':'Otro')+' · '+(/Edg\//.test(u)?'Edge':/Chrome\//.test(u)?'Chrome':/Safari\//.test(u)?'Safari':/Firefox\//.test(u)?'Firefox':'')};
+$('toNew').onclick=()=>{$('fLogin').classList.add('hide');$('fNew').classList.remove('hide');$('msg').className='msg';$('nu').value=$('lu').value};
+$('toLogin').onclick=()=>{$('fNew').classList.add('hide');$('fLogin').classList.remove('hide');$('msg').className='msg'};
+
+if(!FIREBASE_CONFIG||!window.firebase){
+ $('sub').textContent='El acceso aún no está configurado. Falta pegar la configuración de Firebase en index.html.';
+ $('fLogin').classList.add('hide');
+}else{
+ firebase.initializeApp(FIREBASE_CONFIG);
+ const auth=firebase.auth(),db=firebase.firestore(),TS=firebase.firestore.FieldValue.serverTimestamp;
+ auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
+ let ME=null;
+ const userOf=email=>email.split('@')[0];
+ const log=(que)=>{if(!ME)return;db.collection('accesos').add({uid:ME.uid,usuario:ME.u,nombre:ME.n,que,fecha:TS(),disp:dev()}).catch(()=>{})};
+ const seen=new Set();
+ window.__seccion=id=>{if(seen.has(id))return;seen.add(id);log('Vio: '+id)};
+
+ $('fLogin').addEventListener('submit',async e=>{e.preventDefault();const u=norm($('lu').value);
+  if(!USUARIOS[u])return show('Ese usuario no está en la lista del Consejo. Revisa cómo te lo enviamos (nombre.apellido).','err');
+  try{await auth.signInWithEmailAndPassword(u+'@'+DOM,$('lp').value)}catch(err){
+   show(/user-not-found|invalid-credential|wrong-password|INVALID_LOGIN/.test(err.code+err.message)?'Usuario o clave incorrectos. Si es tu primera vez, toca "Crea tu clave".':'No se pudo entrar: '+err.message,'err')}});
+
+ $('fNew').addEventListener('submit',async e=>{e.preventDefault();const u=norm($('nu').value);
+  if(!USUARIOS[u])return show('Ese usuario no está en la lista del Consejo.','err');
+  if($('np').value!==$('np2').value)return show('Las dos claves no coinciden.','err');
+  try{const c=await auth.createUserWithEmailAndPassword(u+'@'+DOM,$('np').value);
+   await db.collection('usuarios').doc(c.user.uid).set({usuario:u,nombre:USUARIOS[u],aprobado:false,creado:TS()});
+   if(window.PasswordCredential){try{await navigator.credentials.store(new PasswordCredential({id:u,password:$('np').value,name:USUARIOS[u]}))}catch(x){}}
+  }catch(err){show(/email-already-in-use/.test(err.code)?'Ese usuario ya creó su clave. Si no fuiste tú, avísale a Sylvia.':'No se pudo crear: '+err.message,'err')}});
+
+ $('btnOut').onclick=async()=>{log('Salió');await auth.signOut();location.reload()};
+
+ auth.onAuthStateChanged(async user=>{
+  if(!user){$('gate').classList.remove('hide');return}
+  const u=userOf(user.email);ME={uid:user.uid,u,n:USUARIOS[u]||u,admin:u===ADMIN};
+  let snap=await db.collection('usuarios').doc(user.uid).get().catch(()=>null);
+  if(!snap||!snap.exists){await db.collection('usuarios').doc(user.uid).set({usuario:u,nombre:ME.n,aprobado:false,creado:TS()}).catch(()=>{});snap=await db.collection('usuarios').doc(user.uid).get().catch(()=>null)}
+  const ok=ME.admin||(snap&&snap.exists&&snap.data().aprobado===true);
+  if(!ok){$('gate').classList.remove('hide');$('fLogin').classList.add('hide');$('fNew').classList.add('hide');
+   $('title').textContent='Hola, '+ME.n.split(' ')[0];$('sub').textContent='Tu clave quedó creada. Sylvia debe aprobar tu acceso; cuando lo haga, vuelve a abrir esta página.';
+   show('Acceso pendiente de aprobación.','ok');
+   db.collection('usuarios').doc(user.uid).onSnapshot(s=>{if(s.exists&&s.data().aprobado===true)location.reload()});
+   const b=document.createElement('button');b.className='lnk';b.textContent='Salir';b.onclick=async()=>{await auth.signOut();location.reload()};$('msg').after(b);return}
+  db.collection('usuarios').doc(user.uid).set({ultimo:TS()},{merge:true}).catch(()=>{});
+  log('Entró');
+  const c=await db.collection('config').doc('contenido').get().catch(e=>{show('No se pudo leer el tablero: '+e.message,'err');return null});
+  if(!c||!c.exists||!c.data().html){$('gate').classList.remove('hide');$('fLogin').classList.add('hide');$('fNew').classList.add('hide');$('sub').textContent='Todavía no hay contenido cargado.'+(ME.admin?' Abre Administración y sube contenido.html.':'');
+   if(ME.admin){$('bar').classList.remove('hide');$('who').textContent=ME.n;$('btnAdmin').classList.remove('hide')}return}
+  // Puente para el tablero: guarda estados compartidos con autor y fecha
+  window.__fsdb={doc:p=>({set:o=>db.doc(p).set(Object.assign({},o,{por:ME.n,cuando:TS()}))}),collection:c2=>db.collection(c2)};
+  window.__yo=ME.n;
+  $('gate').classList.add('hide');const f=$('app');f.srcdoc=c.data().html;f.classList.remove('hide');
+  $('bar').classList.remove('hide');$('who').textContent=ME.n;if(ME.admin)$('btnAdmin').classList.remove('hide');
+ });
+
+ /* ---- Administración ---- */
+ const fmt=t=>t&&t.toDate?t.toDate().toLocaleString('es-CO',{dateStyle:'short',timeStyle:'short'}):'—';
+ let unsubA=[];
+ $('btnAdmin').onclick=()=>{$('admin').classList.remove('hide');
+  unsubA.push(db.collection('usuarios').onSnapshot(s=>{const reg={};s.forEach(d=>reg[d.data().usuario]={id:d.id,...d.data()});
+   $('tUsers').innerHTML=Object.keys(USUARIOS).map(u=>{const r=reg[u];return `<tr><td><b>${esc(u)}</b><br><span class="small">${esc(USUARIOS[u])}</span></td><td>${!r?'<span class="tag">Sin clave</span>':r.aprobado||u===ADMIN?'<span class="tag ok2">Aprobado</span>':'<span class="tag pend">Pendiente</span>'}</td><td>${r?fmt(r.creado):'—'}</td><td>${r?fmt(r.ultimo):'—'}</td><td>${r&&u!==ADMIN?`<button data-id="${esc(r.id)}" data-a="${r.aprobado?0:1}">${r.aprobado?'Quitar acceso':'Aprobar'}</button>`:''}</td></tr>`}).join('')}));
+  unsubA.push(db.collection('accesos').orderBy('fecha','desc').limit(150).onSnapshot(s=>{$('tLog').innerHTML=s.docs.map(d=>{const x=d.data();return `<tr><td>${fmt(x.fecha)}</td><td>${esc(x.nombre)}</td><td>${esc(x.que)}</td><td>${esc(x.disp)}</td></tr>`}).join('')}));
+  db.collection('config').doc('contenido').get().then(s=>{$('cInfo').textContent=s.exists?`Versión cargada: ${fmt(s.data().cuando)} por ${s.data().por||'—'} (${Math.round((s.data().html||'').length/1024)} KB).`:'Sin contenido cargado.'});
+ };
+ $('tUsers').addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(!b)return;db.collection('usuarios').doc(b.dataset.id).update({aprobado:b.dataset.a==='1',aprobadoPor:ME.n,aprobadoCuando:TS()})});
+ $('closeAdmin').onclick=()=>{$('admin').classList.add('hide');unsubA.forEach(f=>f());unsubA=[]};
+ $('fileC').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;const t=await f.text();
+  if(!/^<!DOCTYPE html>/i.test(t.trim()))return $('cInfo').textContent='Ese archivo no parece ser contenido.html.';
+  try{await db.collection('config').doc('contenido').set({html:t,por:ME.n,cuando:TS()});log('Subió una versión nueva del tablero');$('cInfo').textContent='Listo. Recargando…';setTimeout(()=>location.reload(),800)}catch(err){$('cInfo').textContent='No se pudo subir: '+err.message}});
+}
+}
+</script>
+</body>
+</html>

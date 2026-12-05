@@ -1,0 +1,41 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isAdmin() { return signedIn() && request.auth.token.email == 'sylvia.hernandez@consejo-turo.local'; }
+    function listed() { return signedIn() && request.auth.token.email in ['camilo.rodriguez@consejo-turo.local', 'carolina.otero@consejo-turo.local', 'jackelin.cardenas@consejo-turo.local', 'laura.rojas@consejo-turo.local', 'natalia.ruiz@consejo-turo.local', 'carlos.bustamante@consejo-turo.local', 'natali.rodriguez@consejo-turo.local', 'angelica.camacho@consejo-turo.local', 'stefany.florez@consejo-turo.local', 'esperanza.laguna@consejo-turo.local', 'cecilia.lopez@consejo-turo.local', 'alberto.diaz@consejo-turo.local', 'johan.larrota@consejo-turo.local', 'sylvia.hernandez@consejo-turo.local']; }
+    function approved() {
+      return isAdmin() || (listed()
+        && exists(/databases/$(database)/documents/usuarios/$(request.auth.uid))
+        && get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.aprobado == true);
+    }
+
+    // Cada consejero crea su registro al crear la clave; solo la administradora aprueba.
+    match /usuarios/{uid} {
+      allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
+      allow create: if listed() && request.auth.uid == uid && request.resource.data.aprobado == false;
+      allow update: if isAdmin()
+        || (signedIn() && request.auth.uid == uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ultimo']));
+      allow delete: if isAdmin();
+    }
+
+    // Contenido del tablero: lo leen los aprobados; lo sube la administradora.
+    match /config/{doc} {
+      allow read: if approved();
+      allow write: if isAdmin();
+    }
+
+    // Registro de ingresos: cada quien escribe el suyo; solo la administradora lo lee. Nadie lo borra.
+    match /accesos/{id} {
+      allow create: if approved() && request.resource.data.uid == request.auth.uid;
+      allow read: if isAdmin();
+      allow update, delete: if false;
+    }
+
+    // Estados, responsables y notas compartidas del tablero.
+    match /estado/{k} { allow read, write: if approved(); }
+    match /asig/{k}   { allow read, write: if approved(); }
+    match /notas/{k}  { allow read, write: if approved(); }
+  }
+}
