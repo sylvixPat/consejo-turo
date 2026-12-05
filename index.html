@@ -90,7 +90,11 @@ td button{min-height:32px;padding:0 10px;font-size:13px;background:var(--ox);col
  <div class="scroll"><table><thead><tr><th>Usuario</th><th>Estado</th><th>Creó su clave</th><th>Último ingreso</th><th></th></tr></thead><tbody id="tUsers"></tbody></table></div>
  <h3>Últimos ingresos y secciones vistas</h3>
  <div class="scroll"><table><thead><tr><th>Fecha</th><th>Usuario</th><th>Qué</th><th>Dispositivo</th></tr></thead><tbody id="tLog"></tbody></table></div>
- <h3>Contenido del tablero</h3>
+ <h3>Conexión con los datos privados</h3>
+ <p class="small" style="margin-top:0">Pega aquí el token de GitHub de solo lectura del repositorio privado <b>consejo-turo-datos</b>. Así el tablero se actualiza solo cuando Claude sube una versión nueva. Solo lo pueden leer los consejeros aprobados.</p>
+ <div style="display:flex;gap:8px;flex-wrap:wrap"><input type="password" id="ghTok" autocomplete="off" placeholder="github_pat_..." style="flex:1;min-width:220px"><button id="ghSave" style="padding:0 14px;background:var(--ox);color:#fff">Guardar token</button></div>
+ <p class="small" id="ghInfo"></p>
+ <h3>Contenido del tablero (respaldo manual)</h3>
  <p class="small" style="margin-top:0">Sube aquí el archivo <b>contenido.html</b> que te envía Claude cuando hay una versión nueva. Queda guardado en la base protegida, no en GitHub.</p>
  <input type="file" id="fileC" accept=".html,text/html">
  <p class="small" id="cInfo"></p>
@@ -162,13 +166,16 @@ if(!FIREBASE_CONFIG||!window.firebase){
    const b=document.createElement('button');b.className='lnk';b.textContent='Salir';b.onclick=async()=>{await auth.signOut();location.reload()};$('msg').after(b);return}
   db.collection('usuarios').doc(user.uid).set({ultimo:TS()},{merge:true}).catch(()=>{});
   log('Entró');
-  const c=await db.collection('config').doc('contenido').get().catch(e=>{show('No se pudo leer el tablero: '+e.message,'err');return null});
-  if(!c||!c.exists||!c.data().html){$('gate').classList.remove('hide');$('fLogin').classList.add('hide');$('fNew').classList.add('hide');$('sub').textContent='Todavía no hay contenido cargado.'+(ME.admin?' Abre Administración y sube contenido.html.':'');
+  let html='';
+  const gh=await db.collection('config').doc('github').get().catch(()=>null);
+  if(gh&&gh.exists&&gh.data().token){try{const r=await fetch('https://api.github.com/repos/sylvixPat/consejo-turo-datos/contents/contenido.html?t='+Date.now(),{headers:{Authorization:'Bearer '+gh.data().token,Accept:'application/vnd.github.raw'}});if(r.ok)html=await r.text()}catch(x){}}
+  if(!html){const c=await db.collection('config').doc('contenido').get().catch(()=>null);if(c&&c.exists)html=c.data().html||''}
+  if(!html){$('gate').classList.remove('hide');$('fLogin').classList.add('hide');$('fNew').classList.add('hide');$('sub').textContent='Todavía no hay contenido cargado.'+(ME.admin?' Abre Administración y sube contenido.html.':'');
    if(ME.admin){$('bar').classList.remove('hide');$('who').textContent=ME.n;$('btnAdmin').classList.remove('hide')}return}
   // Puente para el tablero: guarda estados compartidos con autor y fecha
   window.__fsdb={doc:p=>({set:o=>db.doc(p).set(Object.assign({},o,{por:ME.n,cuando:TS()}))}),collection:c2=>db.collection(c2)};
   window.__yo=ME.n;
-  $('gate').classList.add('hide');const f=$('app');f.srcdoc=c.data().html;f.classList.remove('hide');
+  $('gate').classList.add('hide');const f=$('app');f.srcdoc=html;f.classList.remove('hide');
   $('bar').classList.remove('hide');$('who').textContent=ME.n;if(ME.admin)$('btnAdmin').classList.remove('hide');
  });
 
@@ -181,6 +188,10 @@ if(!FIREBASE_CONFIG||!window.firebase){
   unsubA.push(db.collection('accesos').orderBy('fecha','desc').limit(150).onSnapshot(s=>{$('tLog').innerHTML=s.docs.map(d=>{const x=d.data();return `<tr><td>${fmt(x.fecha)}</td><td>${esc(x.nombre)}</td><td>${esc(x.que)}</td><td>${esc(x.disp)}</td></tr>`}).join('')}));
   db.collection('config').doc('contenido').get().then(s=>{$('cInfo').textContent=s.exists?`Versión cargada: ${fmt(s.data().cuando)} por ${s.data().por||'—'} (${Math.round((s.data().html||'').length/1024)} KB).`:'Sin contenido cargado.'});
  };
+ $('ghSave').onclick=async()=>{const t=$('ghTok').value.trim();if(!/^(github_pat_|ghp_)/.test(t))return $('ghInfo').textContent='Ese no parece un token de GitHub.';
+  try{const r=await fetch('https://api.github.com/repos/sylvixPat/consejo-turo-datos/contents/contenido.html',{headers:{Authorization:'Bearer '+t,Accept:'application/vnd.github.raw'}});
+   await db.collection('config').doc('github').set({token:t,por:ME.n,cuando:TS()});$('ghTok').value='';
+   $('ghInfo').textContent=r.ok?'Token guardado y probado: el tablero se lee desde GitHub. Recargando…':'Token guardado, pero aún no encuentra contenido.html en el repositorio (respuesta '+r.status+'). Claude lo subirá.';log('Configuró el token de datos');if(r.ok)setTimeout(()=>location.reload(),900)}catch(err){$('ghInfo').textContent='No se pudo guardar: '+err.message}};
  $('tUsers').addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(!b)return;db.collection('usuarios').doc(b.dataset.id).update({aprobado:b.dataset.a==='1',aprobadoPor:ME.n,aprobadoCuando:TS()})});
  $('closeAdmin').onclick=()=>{$('admin').classList.add('hide');unsubA.forEach(f=>f());unsubA=[]};
  $('fileC').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;const t=await f.text();
