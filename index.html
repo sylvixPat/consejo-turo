@@ -158,7 +158,7 @@ if(!FIREBASE_CONFIG||!window.firebase){
   if(opt.email&&c.email)body.email=c.email;
   try{await fetch('https://ntfy.sh/',{method:'POST',body:JSON.stringify(body)})}catch(x){}};
  const last={};
- const lblOf=(col,key)=>{if(col==='notas')return 'Notas de la sesión';try{const d=$('app').contentDocument;const el=d&&d.querySelector(`[data-st="${key}"],[data-ms="${key}"],[data-ck="${key}"]`);if(!el)return key;
+ const lblOf=(col,key)=>{if(col==='notas')return 'Notas de la sesión';try{const d=$('app').contentDocument;const el=d&&d.querySelector(`[data-st="${key}"],[data-ms="${key}"],[data-ck="${key}"],[data-cm="${key.replace(/^c-/,'')}"]`);if(!el)return key;
   const row=el.closest('tr');if(row)return row.cells[0].textContent.trim();
   const art=el.closest('article');const h=art&&art.querySelector('h3');const li=el.closest('li');
   if(el.dataset.ck)return ((h?h.textContent.trim()+': ':'')+(li?li.textContent.trim():'')).slice(0,140);
@@ -204,7 +204,7 @@ if(!FIREBASE_CONFIG||!window.firebase){
    if(ME.admin){$('bar').classList.remove('hide');$('who').textContent=ME.n;$('btnAdmin').classList.remove('hide')}return}
   // Puente para el tablero: guarda estados compartidos con autor y fecha
   window.__fsdb={doc:p=>({set:o=>{const r=db.doc(p).set(Object.assign({},o,{por:ME.n,cuando:TS()}));
-    const [col,key]=p.split('/');const lbl=lblOf(col,key),val=valOf(col,o.v);const k=p,now=Date.now(),gap=col==='notas'?15*60e3:60e3;
+    const [col,key]=p.split('/');const isC=key.startsWith('c-');const lbl=lblOf(col,key),val=isC?'Comentario: '+String(o.v).slice(0,200):valOf(col,o.v);const k=p,now=Date.now(),gap=(col==='notas'||isC)?15*60e3:60e3;
     if(!last[k]||now-last[k]>gap){last[k]=now;
      db.collection('cambios').add({uid:ME.uid,por:ME.n,ruta:p,que:lbl,valor:col==='notas'?'Editó las notas':val,cuando:TS()}).catch(()=>{});
      if(!ME.admin)notify(ME.n+' cambió algo en el tablero',lbl+' → '+val,{tags:['pencil2']})}
