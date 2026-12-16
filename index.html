@@ -47,6 +47,12 @@ td{border-bottom:1px solid var(--line);padding:6px 8px;vertical-align:top}
 .ok2{color:#0a7a4b}.pend{color:#a86200}
 td button{min-height:32px;padding:0 10px;font-size:13px;background:var(--ox);color:#fff}
 .sec{background:#eef1f8;color:var(--ink)}
+#bar .alert{background:var(--mag)}
+#toast{position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:15;background:#fff;color:var(--ink);border-left:6px solid var(--mag);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.3);padding:12px 16px;width:min(94vw,560px);font-size:14px}
+#toast b{font-family:"Red Hat Display"}
+#toast ul{margin:6px 0 0;padding-left:18px;max-height:40vh;overflow:auto}
+#toast .row{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}
+#toast button{min-height:34px;padding:0 12px;font-size:13px}
 </style>
 </head>
 <body>
@@ -82,12 +88,20 @@ td button{min-height:32px;padding:0 10px;font-size:13px;background:var(--ox);col
 </div>
 
 <iframe id="app" class="hide" title="Tablero del Consejo"></iframe>
-<div id="bar" class="hide"><button class="who" id="who"></button><button id="btnAdmin" class="hide">Administración</button><button id="btnOut">Salir</button></div>
+<div id="bar" class="hide"><button class="who" id="who"></button><button id="btnAlert" class="alert hide"></button><button id="btnAdmin" class="hide">Administración</button><button id="btnOut">Salir</button></div>
+
+<div id="toast" class="hide"></div>
 
 <div id="admin" class="hide"><div class="panel">
  <div style="display:flex;justify-content:space-between;gap:10px;align-items:start"><div><h2>Administración del acceso</h2><p class="small" style="margin:0">Solo la ve la administradora del tablero.</p></div><button class="sec" id="closeAdmin" style="padding:0 14px">Cerrar</button></div>
  <h3>Consejeros</h3>
  <div class="scroll"><table><thead><tr><th>Usuario</th><th>Estado</th><th>Creó su clave</th><th>Último ingreso</th><th></th></tr></thead><tbody id="tUsers"></tbody></table></div>
+ <h3>Cambios de los consejeros en el tablero</h3>
+ <div class="scroll"><table><thead><tr><th>Fecha</th><th>Quién</th><th>Qué cambió</th><th>Nuevo valor</th></tr></thead><tbody id="tCambios"></tbody></table></div>
+ <h3>Notificaciones al celular y al correo</h3>
+ <p class="small" style="margin-top:0">Te avisa cuando alguien pide acceso (también por correo) y cuando un consejero cambia algo en el tablero. Usa la app gratuita <b>ntfy</b>.</p>
+ <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input id="avMail" placeholder="Correo para solicitudes de acceso" style="flex:1;min-width:220px"><button id="avOn" style="padding:0 14px;background:var(--ox);color:#fff">Activar</button><button id="avTest" class="sec" style="padding:0 14px">Probar</button></div>
+ <p class="small" id="avInfo"></p>
  <h3>Últimos ingresos y secciones vistas</h3>
  <div class="scroll"><table><thead><tr><th>Fecha</th><th>Usuario</th><th>Qué</th><th>Dispositivo</th></tr></thead><tbody id="tLog"></tbody></table></div>
  <h3>Conexión con los datos privados</h3>
@@ -136,6 +150,20 @@ if(!FIREBASE_CONFIG||!window.firebase){
  const userOf=email=>email.split('@')[0];
  const log=(que)=>{if(!ME)return;db.collection('accesos').add({uid:ME.uid,usuario:ME.u,nombre:ME.n,que,fecha:TS(),disp:dev()}).catch(()=>{})};
  const seen=new Set();
+ /* ---- Avisos: ntfy (celular) y correo ---- */
+ let AV=undefined;
+ const canal=async()=>{if(AV!==undefined)return AV;try{const d=await db.collection('aviso').doc('canal').get();AV=d.exists?d.data():null}catch(x){AV=null}return AV};
+ const notify=async(title,message,opt={})=>{const c=await canal();if(!c||!c.topic)return;
+  const body={topic:c.topic,title,message,tags:opt.tags||['clipboard'],click:location.href.split('#')[0]};
+  if(opt.email&&c.email)body.email=c.email;
+  try{await fetch('https://ntfy.sh/',{method:'POST',body:JSON.stringify(body)})}catch(x){}};
+ const last={};
+ const lblOf=(col,key)=>{if(col==='notas')return 'Notas de la sesión';try{const d=$('app').contentDocument;const el=d&&d.querySelector(`[data-st="${key}"],[data-ms="${key}"],[data-ck="${key}"]`);if(!el)return key;
+  const row=el.closest('tr');if(row)return row.cells[0].textContent.trim();
+  const art=el.closest('article');const h=art&&art.querySelector('h3');const li=el.closest('li');
+  if(el.dataset.ck)return ((h?h.textContent.trim()+': ':'')+(li?li.textContent.trim():'')).slice(0,140);
+  return h?h.textContent.trim():(li?li.textContent.trim():key)}catch(x){return key}};
+ const valOf=(col,v)=>Array.isArray(v)?(v.length?'Responsables: '+v.join(', '):'Sin responsable'):v===true?'Marcado':v===false?'Desmarcado':col==='notas'?'Editó las notas':String(v);
  window.__seccion=id=>{if(seen.has(id))return;seen.add(id);log('Vio: '+id)};
 
  $('fLogin').addEventListener('submit',async e=>{e.preventDefault();const u=norm($('lu').value);
@@ -148,6 +176,7 @@ if(!FIREBASE_CONFIG||!window.firebase){
   if($('np').value!==$('np2').value)return show('Las dos claves no coinciden.','err');
   try{const c=await auth.createUserWithEmailAndPassword(u+'@'+DOM,$('np').value);
    await db.collection('usuarios').doc(c.user.uid).set({usuario:u,nombre:USUARIOS[u],aprobado:false,creado:TS()});
+   notify('Solicitud de acceso',USUARIOS[u]+' creó su clave y espera tu aprobación en el tablero del Consejo.',{email:true,tags:['bell']});
    if(window.PasswordCredential){try{await navigator.credentials.store(new PasswordCredential({id:u,password:$('np').value,name:USUARIOS[u]}))}catch(x){}}
   }catch(err){show(/email-already-in-use/.test(err.code)?'Ese usuario ya creó su clave. Si no fuiste tú, avísale a Sylvia.':'No se pudo crear: '+err.message,'err')}});
 
@@ -164,6 +193,7 @@ if(!FIREBASE_CONFIG||!window.firebase){
    show('Acceso pendiente de aprobación.','ok');
    db.collection('usuarios').doc(user.uid).onSnapshot(s=>{if(s.exists&&s.data().aprobado===true)location.reload()});
    const b=document.createElement('button');b.className='lnk';b.textContent='Salir';b.onclick=async()=>{await auth.signOut();location.reload()};$('msg').after(b);return}
+  const prev=snap&&snap.exists&&snap.data().ultimo&&snap.data().ultimo.toDate?snap.data().ultimo.toDate():null;
   db.collection('usuarios').doc(user.uid).set({ultimo:TS()},{merge:true}).catch(()=>{});
   log('Entró');
   let html='';
@@ -173,11 +203,29 @@ if(!FIREBASE_CONFIG||!window.firebase){
   if(!html){$('gate').classList.remove('hide');$('fLogin').classList.add('hide');$('fNew').classList.add('hide');$('sub').textContent='Todavía no hay contenido cargado.'+(ME.admin?' Abre Administración y sube contenido.html.':'');
    if(ME.admin){$('bar').classList.remove('hide');$('who').textContent=ME.n;$('btnAdmin').classList.remove('hide')}return}
   // Puente para el tablero: guarda estados compartidos con autor y fecha
-  window.__fsdb={doc:p=>({set:o=>db.doc(p).set(Object.assign({},o,{por:ME.n,cuando:TS()}))}),collection:c2=>db.collection(c2)};
+  window.__fsdb={doc:p=>({set:o=>{const r=db.doc(p).set(Object.assign({},o,{por:ME.n,cuando:TS()}));
+    const [col,key]=p.split('/');const lbl=lblOf(col,key),val=valOf(col,o.v);const k=p,now=Date.now(),gap=col==='notas'?15*60e3:60e3;
+    if(!last[k]||now-last[k]>gap){last[k]=now;
+     db.collection('cambios').add({uid:ME.uid,por:ME.n,ruta:p,que:lbl,valor:col==='notas'?'Editó las notas':val,cuando:TS()}).catch(()=>{});
+     if(!ME.admin)notify(ME.n+' cambió algo en el tablero',lbl+' → '+val,{tags:['pencil2']})}
+    return r}}),collection:c2=>db.collection(c2)};
   window.__yo=ME.n;
   $('gate').classList.add('hide');const f=$('app');f.srcdoc=html;f.classList.remove('hide');
-  $('bar').classList.remove('hide');$('who').textContent=ME.n;if(ME.admin)$('btnAdmin').classList.remove('hide');
+  $('bar').classList.remove('hide');$('who').textContent=ME.n;if(ME.admin){$('btnAdmin').classList.remove('hide');alertas(prev)}
  });
+
+ /* ---- Alertas para la administradora: solicitudes pendientes y cambios desde la última visita ---- */
+ const alertas=async prev=>{
+  db.collection('usuarios').where('aprobado','==',false).onSnapshot(s=>{const n=s.docs.filter(d=>d.data().usuario!==ADMIN).length,b=$('btnAlert');
+   if(n){b.textContent=n===1?'1 solicitud de acceso':n+' solicitudes de acceso';b.classList.remove('hide');
+    if(window.Notification&&Notification.permission==='granted')new Notification('Consejo Turó',{body:b.textContent})}else b.classList.add('hide')},()=>{});
+  $('btnAlert').onclick=()=>$('btnAdmin').click();
+  if(window.Notification&&Notification.permission==='default')try{Notification.requestPermission()}catch(x){}
+  if(!prev)return;
+  try{const s=await db.collection('cambios').where('cuando','>',prev).orderBy('cuando','desc').limit(40).get();
+   const xs=s.docs.map(d=>d.data()).filter(x=>x.uid!==ME.uid);if(!xs.length)return;
+   const t=$('toast');t.innerHTML=`<b>${xs.length} ${xs.length===1?'cambio':'cambios'} de los consejeros desde tu última visita</b><ul>${xs.map(x=>`<li><b>${esc(x.por)}</b>: ${esc(x.que)} → ${esc(x.valor)} <span class="small">(${fmt(x.cuando)})</span></li>`).join('')}</ul><div class="row"><button class="sec" id="tClose">Cerrar</button></div>`;
+   t.classList.remove('hide');$('tClose').onclick=()=>t.classList.add('hide')}catch(x){console.warn(x)}};
 
  /* ---- Administración ---- */
  const fmt=t=>t&&t.toDate?t.toDate().toLocaleString('es-CO',{dateStyle:'short',timeStyle:'short'}):'—';
@@ -186,6 +234,8 @@ if(!FIREBASE_CONFIG||!window.firebase){
   unsubA.push(db.collection('usuarios').onSnapshot(s=>{const reg={};s.forEach(d=>reg[d.data().usuario]={id:d.id,...d.data()});
    $('tUsers').innerHTML=Object.keys(USUARIOS).map(u=>{const r=reg[u];return `<tr><td><b>${esc(u)}</b><br><span class="small">${esc(USUARIOS[u])}</span></td><td>${!r?'<span class="tag">Sin clave</span>':r.aprobado||u===ADMIN?'<span class="tag ok2">Aprobado</span>':'<span class="tag pend">Pendiente</span>'}</td><td>${r?fmt(r.creado):'—'}</td><td>${r?fmt(r.ultimo):'—'}</td><td>${r&&u!==ADMIN?`<button data-id="${esc(r.id)}" data-a="${r.aprobado?0:1}">${r.aprobado?'Quitar acceso':'Aprobar'}</button>`:''}</td></tr>`}).join('')}));
   unsubA.push(db.collection('accesos').orderBy('fecha','desc').limit(150).onSnapshot(s=>{$('tLog').innerHTML=s.docs.map(d=>{const x=d.data();return `<tr><td>${fmt(x.fecha)}</td><td>${esc(x.nombre)}</td><td>${esc(x.que)}</td><td>${esc(x.disp)}</td></tr>`}).join('')}));
+  unsubA.push(db.collection('cambios').orderBy('cuando','desc').limit(150).onSnapshot(s=>{$('tCambios').innerHTML=s.docs.map(d=>{const x=d.data();return `<tr><td>${fmt(x.cuando)}</td><td>${esc(x.por)}</td><td>${esc(x.que)}</td><td>${esc(x.valor)}</td></tr>`}).join('')||'<tr><td colspan="4">Todavía no hay cambios registrados.</td></tr>'},()=>{}));
+  canal().then(c=>{if(c&&c.topic){$('avMail').value=c.email||'';$('avInfo').innerHTML=`Activas. En la app <b>ntfy</b>, suscríbete al tema <b>${esc(c.topic)}</b> (o abre <a href="https://ntfy.sh/${esc(c.topic)}" target="_blank" rel="noopener">ntfy.sh/${esc(c.topic)}</a>).`}else $('avInfo').textContent='Aún no están activadas.'});
   db.collection('config').doc('contenido').get().then(s=>{$('cInfo').textContent=s.exists?`Versión cargada: ${fmt(s.data().cuando)} por ${s.data().por||'—'} (${Math.round((s.data().html||'').length/1024)} KB).`:'Sin contenido cargado.'});
  };
  $('ghSave').onclick=async()=>{const t=$('ghTok').value.trim();if(!/^(github_pat_|ghp_)/.test(t))return $('ghInfo').textContent='Ese no parece un token de GitHub.';
@@ -193,6 +243,11 @@ if(!FIREBASE_CONFIG||!window.firebase){
    await db.collection('config').doc('github').set({token:t,por:ME.n,cuando:TS()});$('ghTok').value='';
    $('ghInfo').textContent=r.ok?'Token guardado y probado: el tablero se lee desde GitHub. Recargando…':'Token guardado, pero aún no encuentra contenido.html en el repositorio (respuesta '+r.status+'). Claude lo subirá.';log('Configuró el token de datos');if(r.ok)setTimeout(()=>location.reload(),900)}catch(err){$('ghInfo').textContent='No se pudo guardar: '+err.message}};
  $('tUsers').addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(!b)return;db.collection('usuarios').doc(b.dataset.id).update({aprobado:b.dataset.a==='1',aprobadoPor:ME.n,aprobadoCuando:TS()})});
+ $('avOn').onclick=async()=>{const c=await canal();const topic=(c&&c.topic)||('turo-'+Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(36).padStart(2,'0')).join('').slice(0,20));
+  const email=$('avMail').value.trim();
+  try{await db.collection('aviso').doc('canal').set({topic,email,por:ME.n,cuando:TS()});AV={topic,email};
+   $('avInfo').innerHTML=`Listo. Instala la app <b>ntfy</b> en tu celular, toca <b>+</b> y suscríbete al tema <b>${esc(topic)}</b>. Luego toca Probar.`;log('Activó las notificaciones')}catch(err){$('avInfo').textContent='No se pudo guardar: '+err.message+'. ¿Publicaste las reglas nuevas en Firebase?'}};
+ $('avTest').onclick=async()=>{await notify('Prueba del tablero','Si ves esto en tu celular, las notificaciones funcionan.',{email:true,tags:['white_check_mark']});$('avInfo').textContent+=' · Prueba enviada (al celular y al correo).'};
  $('closeAdmin').onclick=()=>{$('admin').classList.add('hide');unsubA.forEach(f=>f());unsubA=[]};
  $('fileC').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;const t=await f.text();
   if(!/^<!DOCTYPE html>/i.test(t.trim()))return $('cInfo').textContent='Ese archivo no parece ser contenido.html.';

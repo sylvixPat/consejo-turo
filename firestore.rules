@@ -33,6 +33,19 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // Canal de avisos (tema de ntfy y correo): lo leen los consejeros de la lista para avisar solicitudes; lo define la administradora.
+    match /aviso/{d} {
+      allow read: if listed();
+      allow write: if isAdmin();
+    }
+
+    // Bitácora de cambios: cada aprobado registra los suyos; la leen los aprobados. Nadie la edita ni la borra.
+    match /cambios/{id} {
+      allow create: if approved() && request.resource.data.uid == request.auth.uid;
+      allow read: if approved();
+      allow update, delete: if false;
+    }
+
     // Estados, responsables y notas compartidas del tablero.
     match /estado/{k} { allow read, write: if approved(); }
     match /asig/{k}   { allow read, write: if approved(); }
